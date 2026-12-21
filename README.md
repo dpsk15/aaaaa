@@ -103,6 +103,56 @@ docker run --rm -p 8000:8000 \
 
 운영 환경에서는 `APP_SECRET_KEY`를 32자 이상의 고유 값으로 설정하고 `DATABASE_URL`에 PostgreSQL 연결 문자열을 사용해야 합니다. Jenkins 파이프라인은 Python 소스 컴파일 확인 후 Docker 이미지를 빌드하고 GHCR에 게시합니다. GHCR 자격 증명 ID는 `ghcr-credentials`입니다.
 
+## 로컬 설치 현황 (2026-12-21)
+
+개발 환경은 WSL Ubuntu와 Docker Desktop Kubernetes를 함께 사용합니다. CMP와 Jenkins는 WSL에서 실행하고, Argo CD와 모니터링 스택은 `docker-desktop` Kubernetes context에서 실행합니다.
+
+| 구성 요소 | 버전 및 위치 | 접속 주소 |
+| --- | --- | --- |
+| CMP | Python virtualenv, Uvicorn | `http://127.0.0.1:8000/` |
+| Jenkins | 2.580.3, systemd, Java 21 | `http://127.0.0.1:8080/` |
+| Argo CD | 3.6.7, Kubernetes `argocd` 네임스페이스 | `https://127.0.0.1:8081/` |
+| Grafana | 13.4.0, `kube-prometheus-stack` chart 96.9.1 | `http://127.0.0.1:3000/` |
+| Prometheus | 3.17.0, `kube-prometheus-stack` chart 96.9.1 | `http://127.0.0.1:9090/` |
+| Loki | 3.7.11, chart 22.6.0, 단일 인스턴스 | `http://127.0.0.1:3100/` |
+| Alloy | 1.23.0, chart 1.17.0 | Kubernetes 파드 로그를 Loki로 전송 |
+
+Helm 4.3.3을 사용합니다. Grafana, Prometheus, Loki, Alloy는 `monitoring` 네임스페이스에 설치되어 있고 Grafana의 Loki 데이터 소스는 tenant `monitoring`으로 설정되어 있습니다.
+
+### 로컬 앱 시작
+
+```bash
+cd /root/ncp-cmp
+source .venv/bin/activate
+set -a && source .env && set +a
+uvicorn app.main:app --reload
+```
+
+### Kubernetes 접속
+
+아래 `kubectl port-forward` 명령은 각기 별도 터미널에서 실행하고, 해당 터미널을 열어 둡니다. Jenkins가 8080 포트를 사용하므로 Argo CD는 8081 포트를 사용합니다.
+
+```bash
+kubectl port-forward -n argocd svc/argocd-server 8081:443
+kubectl port-forward -n monitoring svc/kube-prometheus-stack-grafana 3000:80
+kubectl port-forward -n monitoring svc/kube-prometheus-stack-prometheus 9090:9090
+kubectl port-forward -n monitoring svc/loki-gateway 3100:80
+```
+
+Grafana 로그인 이름은 `admin`입니다. 초기 비밀번호는 다음 명령으로 확인합니다.
+
+```bash
+kubectl -n monitoring get secret kube-prometheus-stack-grafana \
+  -o jsonpath='{.data.admin-password}' | base64 -d; echo
+```
+
+Argo CD의 초기 관리자 비밀번호는 다음 명령으로 확인합니다. Argo CD 주소는 자체 서명 인증서를 사용합니다.
+
+```bash
+kubectl -n argocd get secret argocd-initial-admin-secret \
+  -o jsonpath='{.data.password}' | base64 -d; echo
+```
+
 ## HTTP 경로
 
 | 경로 | 설명 |
