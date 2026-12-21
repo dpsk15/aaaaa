@@ -1,0 +1,109 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ncp-cmp
+  namespace: ncp-cmp
+  labels:
+    app.kubernetes.io/name: ncp-cmp
+    app.kubernetes.io/part-of: ncp-cmp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ncp-cmp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ncp-cmp
+        app.kubernetes.io/part-of: ncp-cmp
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: ghcr.io/replace-me/ncp-cmp:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: APP_ENV
+              value: production
+            - name: NCP_REGION_CODE
+              value: KR
+            - name: NCP_API_BASE_URL
+              value: https://ncloud.apigw.ntruss.com
+            - name: APP_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ncp-cmp-secrets
+                  key: app-secret-key
+            - name: BOOTSTRAP_ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: ncp-cmp-secrets
+                  key: admin-username
+            - name: BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ncp-cmp-secrets
+                  key: admin-password
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ncp-cmp-secrets
+                  key: database-url
+            - name: NCP_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ncp-cmp-secrets
+                  key: ncp-access-key
+            - name: NCP_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ncp-cmp-secrets
+                  key: ncp-secret-key
+            - name: PROMETHEUS_BEARER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ncp-cmp-secrets
+                  key: prometheus-bearer-token
+          resources:
+            requests:
+              cpu: 100m
+              memory: 160Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

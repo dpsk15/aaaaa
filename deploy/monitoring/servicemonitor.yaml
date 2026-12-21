@@ -1,0 +1,24 @@
+# Optional: apply when Prometheus Operator CRDs are installed.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: ncp-cmp
+  namespace: ncp-cmp
+  labels:
+    app.kubernetes.io/name: ncp-cmp
+spec:
+  namespaceSelector:
+    matchNames:
+      - ncp-cmp
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ncp-cmp
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      authorization:
+        type: Bearer
+        credentials:
+          name: ncp-cmp-secrets
+          key: prometheus-bearer-token

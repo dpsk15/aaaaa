@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ncp-cmp
+  namespace: ncp-cmp
+  labels:
+    app.kubernetes.io/name: ncp-cmp
+spec:
+  selector:
+    app.kubernetes.io/name: ncp-cmp
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

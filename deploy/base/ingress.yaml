@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ncp-cmp
+  namespace: ncp-cmp
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "20"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "20"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - cmp.example.com
+      secretName: cmp-example-com-tls
+  rules:
+    - host: cmp.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ncp-cmp
+                port:
+                  name: http
